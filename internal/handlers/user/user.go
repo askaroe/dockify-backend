@@ -43,6 +43,7 @@ func (u *user) Register(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		u.logger.Errorf("Bind json error: %v", err)
 		c.JSON(http.StatusBadRequest, entity.ErrorMessage{Message: "invalid request"})
+		return
 	}
 
 	userId, err := u.s.User.Register(ctx, req)

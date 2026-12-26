@@ -193,6 +193,19 @@ func TestLoginFailureIsUnauthorized(t *testing.T) {
 	}
 }
 
+// A second JSON object in the body would mean the handler carried on after rejecting the request.
+func TestInvalidRequestsStopAtTheHandler(t *testing.T) {
+	r := newTestRouter(newService())
+	for _, w := range []*httptest.ResponseRecorder{
+		do(r, "POST", "/api/v1/register", `{`),
+		do(r, "GET", "/api/v1/metrics?user_id=abc", ""),
+	} {
+		if w.Code != http.StatusBadRequest || w.Body.String() != `{"message":"invalid request"}` {
+			t.Errorf("status %d, body %s", w.Code, w.Body)
+		}
+	}
+}
+
 func TestEmptyListsAreArraysNotNull(t *testing.T) {
 	r := newTestRouter(newService())
 	for _, path := range []string{"/api/v1/documents?user_id=1", "/api/v1/chat?user_id=1"} {
