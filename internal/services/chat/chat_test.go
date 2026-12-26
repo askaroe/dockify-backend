@@ -19,7 +19,10 @@ type fakeChatRepo struct {
 	saved   chan models.ChatMessage
 }
 
-func (f *fakeChatRepo) Save(_ context.Context, m models.ChatMessage) error {
+func (f *fakeChatRepo) Save(ctx context.Context, m models.ChatMessage) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	f.saved <- m
 	return nil
 }
@@ -141,6 +144,23 @@ func TestSendMessageStreamForwardsChunksAndSavesFullReply(t *testing.T) {
 		t.Errorf("chunks = %q", got)
 	}
 	if m := nextSaved(t, repo); m.Role != "user" || m.Content != "what now?" {
+		t.Errorf("first saved turn = %+v", m)
+	}
+	if m := nextSaved(t, repo); m.Role != "assistant" || m.Content != "eat lentils" {
+		t.Errorf("second saved turn = %+v", m)
+	}
+}
+
+func TestSendMessageStreamSavesAfterRequestEnds(t *testing.T) {
+	repo := &fakeChatRepo{saved: make(chan models.ChatMessage, 2)}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // the client has gone, and nobody reads from out
+	out := make(chan string)
+
+	if err := newTestService(repo, &fakeDeepSeek{chunks: []string{"eat ", "lentils"}}).SendMessageStream(ctx, 3, nil, "what now?", out); err != nil {
+		t.Fatalf("SendMessageStream: %v", err)
+	}
+	if m := nextSaved(t, repo); m.Role != "user" {
 		t.Errorf("first saved turn = %+v", m)
 	}
 	if m := nextSaved(t, repo); m.Role != "assistant" || m.Content != "eat lentils" {
