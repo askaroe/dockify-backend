@@ -26,8 +26,6 @@ func New(cfg config.Config) (*Client, error) {
 		RawQuery: dbQuery.Encode(),
 	}
 
-	fmt.Println("Database URL:", dbURL.String())
-
 	dbConfig, err := pgxpool.ParseConfig(dbURL.String())
 	if err != nil {
 		return nil, err

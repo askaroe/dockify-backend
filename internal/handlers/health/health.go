@@ -86,6 +86,7 @@ func (h *health) GetHealthMetrics(c *gin.Context) {
 	if err != nil {
 		h.logger.Errorf("GetHealthMetrics error: %v", err)
 		c.JSON(http.StatusBadRequest, entity.ErrorMessage{Message: "invalid request"})
+		return
 	}
 
 	metrics, err := h.s.Health.GetMetricsByUserId(ctx, userId)

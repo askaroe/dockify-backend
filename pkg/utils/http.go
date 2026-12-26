@@ -2,7 +2,6 @@ package utils
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -36,13 +35,8 @@ const (
 )
 
 func SendRequest(ctx context.Context, req *Request) (json.RawMessage, error) {
-	transport := &http.Transport{
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
-	}
-
 	client := &http.Client{
-		Timeout:   time.Second * 10,
-		Transport: transport,
+		Timeout: time.Second * 10,
 	}
 
 	parsedURL, err := url.Parse(req.URL)

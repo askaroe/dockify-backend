@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/askaroe/dockify-backend/internal/gateway"
 	"github.com/askaroe/dockify-backend/internal/gateway/deepseek"
@@ -82,13 +83,22 @@ func (c *chat) SendMessageStream(ctx context.Context, userID int, docID *string,
 		var fullReply string
 		for chunk := range collector {
 			fullReply += chunk
-			out <- chunk
+			select {
+			case out <- chunk:
+			case <-ctx.Done(): // client left: stop forwarding, keep draining
+			}
 		}
 		close(out)
 
-		// Persist both turns after stream completes
-		c.repo.Chat.Save(ctx, models.ChatMessage{UserID: userID, DocID: docID, Role: "user", Content: userMessage})
-		c.repo.Chat.Save(ctx, models.ChatMessage{UserID: userID, DocID: docID, Role: "assistant", Content: fullReply})
+		if fullReply == "" {
+			return // the model failed, so there is no turn to save
+		}
+
+		// The request context is cancelled once the stream ends, so save without it.
+		saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		c.repo.Chat.Save(saveCtx, models.ChatMessage{UserID: userID, DocID: docID, Role: "user", Content: userMessage})
+		c.repo.Chat.Save(saveCtx, models.ChatMessage{UserID: userID, DocID: docID, Role: "assistant", Content: fullReply})
 	}()
 
 	return c.gw.DeepSeek.ChatStream(ctx, messages, collector)
