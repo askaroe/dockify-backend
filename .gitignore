@@ -1,1 +1,7 @@
 .idea
+
+# Uploaded user files
+/documents/
+
+# Local configuration
+/config/config.local.json
